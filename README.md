@@ -129,7 +129,7 @@ Removes the app from Now Playing and disables its buttons.
 
 ### `requestPrimary(): Promise<boolean>`
 
-Asks for this app's session to be its main one. `setNowPlaying()` already asks, so you rarely need it.
+Asks iOS to make this session the device's active one, which is what puts it on the lock screen and in Control Center. Resolves `true` if it is. The module already asks whenever playback starts, so you rarely need it. Your app must be in the foreground.
 
 ### `setBackend(backend: 'auto' | 'legacy'): Promise<void>`
 
