@@ -58,7 +58,8 @@ export async function setNowPlaying(item: NowPlayingItem): Promise<void> {
     payload.durationKind = duration;
   }
   if ('releaseDate' in item && item.releaseDate != null) {
-    payload.releaseDate = item.releaseDate instanceof Date ? item.releaseDate.getTime() : item.releaseDate;
+    payload.releaseDate =
+      item.releaseDate instanceof Date ? item.releaseDate.getTime() : item.releaseDate;
   }
   await native().setNowPlaying(payload);
 }
@@ -100,7 +101,13 @@ export async function requestPrimary(): Promise<boolean> {
 }
 
 export async function getStatus(): Promise<NowPlayingStatus> {
-  if (!NativeModule) return { backend: 'none', isActive: false, isApplicationPrimary: false, isSystemPrimary: false };
+  if (!NativeModule)
+    return {
+      backend: 'none',
+      isActive: false,
+      isApplicationPrimary: false,
+      isSystemPrimary: false,
+    };
   return NativeModule.getStatus();
 }
 
