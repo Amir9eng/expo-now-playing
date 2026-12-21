@@ -2,6 +2,12 @@
 
 Lock screen, Control Center and Dynamic Island controls for audio and video in Expo and React Native, built on Apple's new **Now Playing framework (iOS 27)**. On older iOS it falls back to `MPNowPlayingInfoCenter`, so one API covers every iOS version.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Amir9eng/expo-now-playing/main/docs/lock-screen.png" alt="Lock screen player with cover art, title, progress bar and skip, pause buttons" width="480">
+  <br>
+  <sub>The example app on an iPhone lock screen (iOS 27).</sub>
+</p>
+
 ```ts
 import * as NowPlaying from 'expo-now-playing';
 
