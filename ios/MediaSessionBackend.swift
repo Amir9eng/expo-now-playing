@@ -30,6 +30,7 @@ final class MediaSessionBackend: NowPlayingBackend {
   private let state = NowPlayingState(id: "expo-now-playing")
   // Generic class: `MediaSession<NowPlayingState>` = "a session that reads from a NowPlayingState".
   private var session: MediaSession<NowPlayingState>?
+  private var isPlaying = false
 
   init(sink: CommandSink) {
     self.sink = sink
@@ -40,9 +41,11 @@ final class MediaSessionBackend: NowPlayingBackend {
     if session == nil {
       // Creating the session is what makes the app show up in Now Playing. Keep a strong
       // reference: when the session is released, it ends.
-      session = MediaSession(state)
-      _ = try? await requestPrimary()  // best effort: become this app's main session
+      let session = MediaSession(state)
+      self.session = session
+      try? await session.requestToBecomeApplicationPrimary()  // best effort: become this app's main session
     }
+    await claimSystemPrimaryIfPlaying()
   }
 
   func setPlayback(_ playback: PlaybackValue) {
@@ -62,6 +65,19 @@ final class MediaSessionBackend: NowPlayingBackend {
       elapsedTime: playback.elapsedTime,
       timestamp: Date()
     )
+    let wasPlaying = isPlaying
+    isPlaying = playback.state == .playing
+    if isPlaying, !wasPlaying {
+      Task { await claimSystemPrimaryIfPlaying() }
+    }
+  }
+
+  /// Being the *app's* primary session isn't enough: Apple only shows the *system* primary session on the
+  /// lock screen and in Control Center. So we ask for that whenever playback starts, like the old API did by itself.
+  /// Best effort: it has no effect in the background, and always fails in the iOS 27 Simulator.
+  private func claimSystemPrimaryIfPlaying() async {
+    guard isPlaying, let session, !session.isSystemPrimary else { return }
+    try? await session.requestToBecomeSystemPrimary()
   }
 
   func setCommands(_ commands: CommandsValue) {
@@ -70,14 +86,14 @@ final class MediaSessionBackend: NowPlayingBackend {
 
   func requestPrimary() async throws -> Bool {
     guard let session else { return false }
-    if session.isApplicationPrimary { return true }
-    guard session.canBecomeApplicationPrimary else { return false }
+    if session.isSystemPrimary { return true }
     do {
-      try await session.requestToBecomeApplicationPrimary()
+      // Makes this the app's primary session and the system's active one.
+      try await session.requestToBecomeSystemPrimary()
     } catch let error as MediaSessionError {
       throw Self.exception(for: error)
     }
-    return session.isApplicationPrimary
+    return session.isSystemPrimary
   }
 
   func status() -> NowPlayingStatus {
@@ -93,6 +109,7 @@ final class MediaSessionBackend: NowPlayingBackend {
     session = nil  // releasing the session ends it
     state.content = nil
     state.playbackSnapshot = nil
+    isPlaying = false
   }
 
   // MARK: - Mapping
