@@ -1,0 +1,14 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": {
+      "expo-now-playing": [
+        "../src/index.ts"
+      ],
+      "expo-now-playing/*": [
+        "../src/*"
+      ]
+    }
+  }
+}
