@@ -82,6 +82,8 @@ public class MediaSession<Representable> where Representable: MediaSessionRepres
 
 **Lifetime:** the session ends when it's released, like an object being garbage-collected. So we keep it in a property, and `clear()` sets it to `nil`.
 
+**App primary vs system primary:** a session can be your *app's* main one and still not show anywhere. The lock screen and Control Center only show the *system* primary session, so we call `requestToBecomeSystemPrimary()` each time playback starts. We missed this at first: every automated test passed, because they only checked what the app said about itself. Locking a real iPhone is what exposed it.
+
 ## 5. `any Protocol`: one variable, many types
 
 ```swift
@@ -127,7 +129,6 @@ Three rules, and where each one shows up:
 
 **The `nonisolated` trap** (`LegacyBackend.swift`): a closure written inside a `@MainActor` class is assumed to run on the main thread. If MediaPlayer then calls it from a background queue, the app crashes with a queue assertion. That's why the artwork and command closures are built in `nonisolated static` functions: there, Swift makes no main-thread assumption.
 
-The code type-checks with zero warnings in Swift 6 mode.
 
 ## 8. Generic helper with constraints (`NowPlayingRecords.swift`)
 
