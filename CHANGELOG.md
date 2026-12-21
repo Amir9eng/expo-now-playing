@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- README: add a screenshot of the lock screen player. No code changes.
+
 ## 0.1.0
 
 First release.

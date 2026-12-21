@@ -1,6 +1,6 @@
 {
   "name": "expo-now-playing",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Apple's new Now Playing framework (iOS 27) for Expo and React Native: lock screen, Control Center and Dynamic Island media info and remote controls, with an MPNowPlayingInfoCenter fallback for older iOS.",
   "main": "build/index.js",
   "types": "build/index.d.ts",
