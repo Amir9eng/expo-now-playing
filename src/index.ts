@@ -90,8 +90,10 @@ export function addCommandListener(listener: (event: RemoteCommand) => void): Ev
 }
 
 /**
- * Asks for this app's session to be the main one (iOS 27). Resolves `true` if it is.
- * `setNowPlaying()` already asks once, so you rarely need this.
+ * Asks iOS to make this session the device's active one, shown on the lock screen and in Control Center.
+ * Resolves `true` if it is. The module already asks whenever playback starts, so you rarely need this.
+ * The app must be in the foreground.
+ * @throws `ERR_SESSION_INVALIDATED`, `ERR_NOW_PLAYING_FAILED` (always in the iOS 27 Simulator), `ERR_UNAVAILABLE`
  */
 export async function requestPrimary(): Promise<boolean> {
   return native().requestPrimary();
