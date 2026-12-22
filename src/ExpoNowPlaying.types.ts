@@ -122,9 +122,10 @@ export type RemoteCommand =
 /**
  * - `nowPlaying`: Apple's NowPlaying framework (iOS 27+)
  * - `legacy`: MPNowPlayingInfoCenter (older iOS, or forced with `setBackend('legacy')`)
- * - `none`: Android and web
+ * - `media3`: Android's Media3 MediaSession (the media notification and headphone buttons)
+ * - `none`: web
  */
-export type NowPlayingBackend = 'nowPlaying' | 'legacy' | 'none';
+export type NowPlayingBackend = 'nowPlaying' | 'legacy' | 'media3' | 'none';
 
 export type NowPlayingStatus = {
   backend: NowPlayingBackend;
