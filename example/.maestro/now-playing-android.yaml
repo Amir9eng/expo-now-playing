@@ -1,0 +1,76 @@
+appId: expo.modules.nowplaying.example
+---
+# Android: the media controls live in the notification shade. Maestro can press them like any other button.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "expo-now-playing"
+    timeout: 60000
+- assertVisible: "Backend: media3"
+- assertVisible: "Active: no"
+
+# Show a music item and start playing
+- tapOn:
+    id: "show-music"
+- extendedWaitUntil:
+    visible: "Active: yes"
+    timeout: 10000
+- assertVisible:
+    text: "Player: playing.*"
+- assertNotVisible:
+    id: "error"
+
+# Open the shade: our item is in the media panel. Each button press comes back to JS as a command.
+- swipe:
+    start: 50%, 0%
+    end: 50%, 70%
+- extendedWaitUntil:
+    visible: "Test Song \\(120 BPM\\)"
+    timeout: 5000
+- tapOn: "Next track"
+- tapOn: "Previous track"
+- tapOn: "Pause"
+- pressKey: back
+- assertVisible:
+    id: "last-command"
+    text: "pause"
+- assertVisible: "previous"
+- assertVisible: "next"
+- extendedWaitUntil:
+    visible:
+      text: "Player: paused.*"
+    timeout: 5000
+
+# Podcast: next/previous are off, so the panel shows "back 15" and "forward 30" instead
+- tapOn:
+    id: "show-podcast"
+- extendedWaitUntil:
+    visible:
+      text: "Player: playing.*"
+    timeout: 5000
+- swipe:
+    start: 50%, 0%
+    end: 50%, 70%
+- extendedWaitUntil:
+    visible: "Episode 1: Hello, iOS 27"
+    timeout: 5000
+- assertNotVisible: "Next track"
+- tapOn: "Forward 30 seconds"
+- tapOn: "Back 15 seconds"
+- pressKey: back
+- assertVisible:
+    id: "last-command"
+    text: "skipBackward 15 s"
+- assertVisible: "skipForward 30 s"
+
+# Clear removes the media panel
+- tapOn:
+    id: "clear"
+- extendedWaitUntil:
+    visible: "Active: no"
+    timeout: 5000
+- swipe:
+    start: 50%, 0%
+    end: 50%, 70%
+- assertNotVisible: "Episode 1: Hello, iOS 27"
+- pressKey: back
