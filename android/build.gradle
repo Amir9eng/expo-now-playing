@@ -1,0 +1,25 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.nowplaying'
+version = '0.2.0'
+
+android {
+  namespace "expo.modules.nowplaying"
+  defaultConfig {
+    versionCode 1
+    versionName "0.2.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  // Media3: Google's media library. `session` gives the MediaSession behind the media notification
+  // and headphone / Bluetooth buttons.
+  implementation 'androidx.media3:media3-session:1.11.2'
+  implementation 'androidx.media3:media3-common:1.11.2'
+}
