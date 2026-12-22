@@ -1,11 +1,17 @@
 # expo-now-playing
 
-Lock screen, Control Center and Dynamic Island controls for audio and video in Expo and React Native, built on Apple's new **Now Playing framework (iOS 27)**. On older iOS it falls back to `MPNowPlayingInfoCenter`, so one API covers every iOS version.
+Lock screen, Control Center and Dynamic Island controls for audio and video in Expo and React Native, built on Apple's new **Now Playing framework (iOS 27)**. On older iOS it falls back to `MPNowPlayingInfoCenter`, so one API covers every iOS version. On **Android** the same API drives a Media3 media session: the media notification (also shown on the lock screen) and headphone buttons.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/Amir9eng/expo-now-playing/main/docs/lock-screen.png" alt="Lock screen player with cover art, title, progress bar and skip, pause buttons" width="480">
   <br>
   <sub>The example app on an iPhone lock screen (iOS 27).</sub>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Amir9eng/expo-now-playing/main/docs/android-panel.png" alt="Android media panel with the podcast episode, back 15 and forward 30 buttons" width="480">
+  <br>
+  <sub>The same app on Android 16, showing a podcast with skip buttons.</sub>
 </p>
 
 ```ts
@@ -40,7 +46,8 @@ await NowPlaying.updatePlayback({ state: 'playing', elapsedTime: 0 });
 |---|---|
 | iOS 27+ | ✅ Apple's NowPlaying framework (`MediaSession`) |
 | iOS 16.4–26 | ✅ `MPNowPlayingInfoCenter` + `MPRemoteCommandCenter` |
-| Android, web | ❌ `isAvailable()` returns `false`, calls reject with `ERR_UNAVAILABLE` |
+| Android 7+ | ✅ Media3 `MediaSession` (media notification and headphone buttons) |
+| Web | ❌ `isAvailable()` returns `false`, calls reject with `ERR_UNAVAILABLE` |
 
 Needs a [development build](https://docs.expo.dev/develop/development-builds/introduction/); it doesn't work in Expo Go.
 
@@ -48,7 +55,7 @@ Needs a [development build](https://docs.expo.dev/develop/development-builds/int
 
 ```bash
 npx expo install expo-now-playing
-npx expo run:ios
+npx expo run:ios     # or run:android
 ```
 
 Bare React Native: install [`expo`](https://docs.expo.dev/bare/installing-expo-modules/) first, then `npx pod-install`.
@@ -64,6 +71,14 @@ await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true 
 For controls while the app is in the background, enable background audio (`UIBackgroundModes: ["audio"]`). With `expo-audio`, set `"enableBackgroundPlayback": true` in its config plugin.
 
 > **Using another library's lock-screen feature?** Turn it off (for example, don't call `expo-audio`'s `setActiveForLockScreen`). Two libraries fighting over Now Playing gives flickering, wrong info. Apple also says mixing the new framework with `MPNowPlayingInfoCenter` in one app is undefined behaviour. If another part of your app must keep the old API, call `setBackend('legacy')` first.
+
+### Android
+
+Nothing to configure: the module adds its own media service and the `FOREGROUND_SERVICE_MEDIA_PLAYBACK` permission to your app's manifest. Media notifications don't need the notification permission.
+
+- Your player still plays the audio. `expo-audio` also makes a small media session of its own for each player. It has no title or buttons, so Android shows this module's session, and headphone buttons came back as events in our tests.
+- When the user swipes your app away, the notification goes too.
+- When `next`/`previous` are off, `skipBackward` and `skipForward` take their places in the notification (Android's icons exist for 5, 10, 15 and 30 seconds).
 
 ## Usage
 
@@ -119,29 +134,29 @@ To show the new repeat or shuffle mode after the user changes it, call `setComma
 
 ### `addCommandListener(listener: (event: RemoteCommand) => void): EventSubscription`
 
-Button presses from the lock screen, Control Center, headphones, CarPlay and Apple Watch. `RemoteCommand` is a union on `command`, so TypeScript knows `event.position` exists when `event.command === 'seek'`. Call `.remove()` on the result to stop listening.
+Button presses from the lock screen, Control Center, headphones, CarPlay and Apple Watch, or on Android from the media notification and headphones. `RemoteCommand` is a union on `command`, so TypeScript knows `event.position` exists when `event.command === 'seek'`. Call `.remove()` on the result to stop listening.
 
 ### `clear(): Promise<void>`
 
-Removes the app from Now Playing and disables its buttons.
+Removes the app from Now Playing and disables its buttons. On Android it removes the notification and stops the media service.
 
 ### `getStatus(): Promise<NowPlayingStatus>`
 
 ```ts
-{ backend: 'nowPlaying' | 'legacy' | 'none', isActive: boolean, isApplicationPrimary: boolean, isSystemPrimary: boolean }
+{ backend: 'nowPlaying' | 'legacy' | 'media3' | 'none', isActive: boolean, isApplicationPrimary: boolean, isSystemPrimary: boolean }
 ```
 
 `isSystemPrimary` is `true` while your app is the one the device shows (iOS 27 only).
 
 ### `requestPrimary(): Promise<boolean>`
 
-Asks iOS to make this session the device's active one, which is what puts it on the lock screen and in Control Center. Resolves `true` if it is. The module already asks whenever playback starts, so you rarely need it. Your app must be in the foreground.
+Asks iOS to make this session the device's active one, which is what puts it on the lock screen and in Control Center. Resolves `true` if it is. The module already asks whenever playback starts, so you rarely need it. Your app must be in the foreground. Android has no such request (the most recent playing session wins), so there it resolves `true` while an item is set.
 
 ### `setBackend(backend: 'auto' | 'legacy'): Promise<void>`
 
-Forces `MPNowPlayingInfoCenter` even on iOS 27. Call it before the first `setNowPlaying()` or after `clear()`.
+Forces `MPNowPlayingInfoCenter` even on iOS 27. Call it before the first `setNowPlaying()` or after `clear()`. Android has one backend, so there it only checks the name.
 
-### `getBackend(): 'nowPlaying' | 'legacy' | 'none'` and `isAvailable(): boolean`
+### `getBackend(): 'nowPlaying' | 'legacy' | 'media3' | 'none'` and `isAvailable(): boolean`
 
 ### Errors
 
@@ -152,27 +167,29 @@ Every function rejects with an error whose `code` is one of:
 | `ERR_INVALID_ITEM` | Unknown `kind`, missing `id`, missing `title` (or `station` for radio) |
 | `ERR_INVALID_PLAYBACK` | Unknown `state`, or a rate of 0 or less |
 | `ERR_INVALID_COMMANDS` | Empty or non-positive skip intervals or rates, unknown repeat or shuffle mode |
-| `ERR_INVALID_ARTWORK` | The artwork URI can't be loaded (legacy backend; on iOS 27 artwork loads lazily and fails silently) |
+| `ERR_INVALID_ARTWORK` | The artwork URI can't be loaded (legacy backend and Android; on iOS 27 artwork loads lazily and fails silently) |
 | `ERR_INVALID_BACKEND`, `ERR_BACKEND_IN_USE` | Bad `setBackend()` call |
 | `ERR_SESSION_INVALIDATED` | The system ended the session. Call `setNowPlaying()` again |
 | `ERR_NOW_PLAYING_FAILED` | Any other system error |
-| `ERR_UNAVAILABLE` | Android or web |
+| `ERR_UNAVAILABLE` | Web |
 
 ## Example app
 
 ```bash
 git clone https://github.com/Amir9eng/expo-now-playing && cd expo-now-playing
 npm install && cd example && npm install
-npx expo run:ios
+npx expo run:ios     # or run:android
 ```
 
-Tap **music**, then lock the phone or open Control Center. Button presses appear under "Remote commands". **Force legacy** switches to the `MPNowPlayingInfoCenter` backend to compare.
+Tap **music**, then lock the phone or open Control Center (iOS), or pull down the notification shade (Android). Button presses appear under "Remote commands". **podcast** swaps next/previous for "back 15" and "forward 30". On iOS, **Force legacy** switches to the `MPNowPlayingInfoCenter` backend to compare.
+
+Maestro flows: `example/.maestro/now-playing.yaml` (iOS) and `example/.maestro/now-playing-android.yaml` (Android, presses the buttons in the notification shade).
 
 > **Test on a real iPhone.** In the iOS 27.3 Simulator, sessions from Apple's new framework never reach the lock screen. A plain Swift app without this module behaves the same: `isApplicationPrimary` is `true`, but the system keeps the session "Paused" and `requestToBecomeSystemPrimary()` fails with `internalFailure`. The legacy backend does show there, but without its buttons.
 
 ## How it works
 
-See [HOW_IT_WORKS.md](./HOW_IT_WORKS.md). It covers how a lock-screen tap reaches JS, why the iOS 27 session needs `@Observable`, and how one protocol hides two very different Apple APIs.
+See [HOW_IT_WORKS.md](./HOW_IT_WORKS.md). It covers how a lock-screen tap reaches JS, why the iOS 27 session needs `@Observable`, how one protocol hides two very different Apple APIs, and on Android, the "pretend player" that Media3 shows in the notification.
 
 ## License
 
