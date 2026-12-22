@@ -3,7 +3,7 @@ import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-au
 import * as NowPlaying from 'expo-now-playing';
 import type { NowPlayingItem, NowPlayingStatus, RemoteCommand } from 'expo-now-playing';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 const SONG = require('./assets/test-song.m4a');
 const COVER = require('./assets/cover.png');
@@ -45,29 +45,40 @@ export default function App() {
     refreshStatus();
   }, [refreshStatus]);
 
-  // 1. Choose the buttons. 2. Handle presses: lock screen, Control Center, headphones.
+  // 1. Choose the buttons. Podcasts usually swap next/previous for "back 15" and "forward 30".
   useEffect(() => {
+    const podcast = kind === 'podcast';
     NowPlaying.setCommands({
       play: true,
       pause: true,
       togglePlayPause: true,
-      next: true,
-      previous: true,
-      skipForward: [15],
+      next: !podcast,
+      previous: !podcast,
+      skipForward: [podcast ? 30 : 15],
       skipBackward: [15],
       seek: true,
       playbackRates: [0.5, 1, 1.5, 2],
     });
+  }, [kind]);
+
+  // 2. Handle presses: lock screen, Control Center, notification, headphones.
+  useEffect(() => {
+    // After a jump, tell the system the new position, or its progress bar stays where it was.
+    const seek = (seconds: number) => {
+      const position = Math.max(0, Math.min(seconds, player.duration || seconds));
+      player.seekTo(position);
+      NowPlaying.updatePlayback({ state: player.playing ? 'playing' : 'paused', elapsedTime: position, rate: player.playbackRate || 1 }).catch(() => {});
+    };
     const subscription = NowPlaying.addCommandListener((event: RemoteCommand) => {
       setLog((previous) => [describe(event), ...previous].slice(0, 8));
       switch (event.command) {
         case 'play': player.play(); break;
         case 'pause': player.pause(); break;
         case 'togglePlayPause': player.playing ? player.pause() : player.play(); break;
-        case 'skipForward': player.seekTo(player.currentTime + event.interval); break;
-        case 'skipBackward': player.seekTo(Math.max(0, player.currentTime - event.interval)); break;
-        case 'seek': player.seekTo(event.position); break;
-        case 'previous': player.seekTo(0); break;
+        case 'skipForward': seek(player.currentTime + event.interval); break;
+        case 'skipBackward': seek(player.currentTime - event.interval); break;
+        case 'seek': seek(event.position); break;
+        case 'previous': seek(0); break;
         case 'changePlaybackRate': player.setPlaybackRate(event.rate); break;
       }
     });
@@ -84,6 +95,16 @@ export default function App() {
     }).catch((e) => setError(e.message));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started, audio.playing, audio.isBuffering, audio.playbackRate]);
+
+  // The song loops, and the app can seek too: when the time jumps back, send the new position.
+  const lastTime = useRef(0);
+  useEffect(() => {
+    const jumpedBack = audio.currentTime < lastTime.current - 1;
+    lastTime.current = audio.currentTime;
+    if (!started || !jumpedBack) return;
+    NowPlaying.updatePlayback({ state: audio.playing ? 'playing' : 'paused', elapsedTime: audio.currentTime, rate: audio.playbackRate || 1 }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [started, audio.currentTime]);
 
   const show = async (next: Kind) => {
     setError(undefined);
@@ -129,7 +150,7 @@ export default function App() {
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title}>expo-now-playing</Text>
-        <Text style={styles.subtitle}>Lock screen and Control Center controls for your audio</Text>
+        <Text style={styles.subtitle}>Lock screen, Control Center and notification controls for your audio</Text>
 
         <View style={styles.card}>
           <Text style={styles.label}>Status</Text>
@@ -156,9 +177,11 @@ export default function App() {
           <Pressable testID="clear" style={[styles.button, styles.secondary]} onPress={stop}>
             <Text>Clear</Text>
           </Pressable>
-          <Pressable testID="toggle-backend" style={[styles.button, styles.secondary]} onPress={toggleBackend}>
-            <Text>{status?.backend === 'legacy' ? 'Use auto' : 'Force legacy'}</Text>
-          </Pressable>
+          {Platform.OS === 'ios' && (
+            <Pressable testID="toggle-backend" style={[styles.button, styles.secondary]} onPress={toggleBackend}>
+              <Text>{status?.backend === 'legacy' ? 'Use auto' : 'Force legacy'}</Text>
+            </Pressable>
+          )}
         </View>
 
         {error && <Text testID="error" style={styles.error}>{error}</Text>}
@@ -166,7 +189,11 @@ export default function App() {
         <View style={styles.card}>
           <Text style={styles.label}>Remote commands</Text>
           {log.length === 0 ? (
-            <Text style={styles.muted}>On a real iPhone, lock it or open Control Center and press a button. The iOS 27 Simulator doesn't show the new sessions.</Text>
+            <Text style={styles.muted}>
+              {Platform.OS === 'android'
+                ? 'Pull down the notification shade, or lock the phone, and press a button on the media controls.'
+                : "On a real iPhone, lock it or open Control Center and press a button. The iOS 27 Simulator doesn't show the new sessions."}
+            </Text>
           ) : (
             log.map((line, index) => <Text key={index} testID={index === 0 ? 'last-command' : undefined}>{line}</Text>)
           )}
