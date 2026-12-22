@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0
+
+Android support.
+
+- Android 7+: a Media3 `MediaSession` shows the item in the media notification and sends button presses (notification, headphones) to `addCommandListener()`, with the same events as iOS.
+- When `next`/`previous` are off, the notification shows the `skipBackward`/`skipForward` buttons in their places.
+- Artwork from `file://`, `https://` or `data:` URIs; a bad URI rejects with `ERR_INVALID_ARTWORK`.
+- `getBackend()` and `getStatus().backend` return `'media3'` on Android. `ERR_UNAVAILABLE` is now web only.
+- Example: podcast mode uses skip buttons; the app reports the position after seeks and when the song loops. New Maestro flow for Android.
+
 ## 0.1.1
 
 - README: add a screenshot of the lock screen player. No code changes.

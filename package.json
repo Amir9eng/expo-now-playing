@@ -1,6 +1,6 @@
 {
   "name": "expo-now-playing",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Lock screen and media notification controls for Expo and React Native: Apple's new Now Playing framework (iOS 27) with an MPNowPlayingInfoCenter fallback, and a Media3 MediaSession on Android.",
   "main": "build/index.js",
   "types": "build/index.d.ts",
