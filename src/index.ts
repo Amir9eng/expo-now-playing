@@ -1,4 +1,5 @@
 import type { EventSubscription } from 'expo';
+import { Platform } from 'react-native';
 
 import {
   NowPlayingBackend,
@@ -15,7 +16,7 @@ export * from './ExpoNowPlaying.types';
 class NowPlayingUnavailableError extends Error {
   code = 'ERR_UNAVAILABLE' as const;
   constructor() {
-    super('expo-now-playing is only available on iOS.');
+    super('expo-now-playing is only available on iOS and Android.');
   }
 }
 
@@ -24,7 +25,7 @@ function native() {
   return NativeModule;
 }
 
-/** `true` on iOS (any version: older iOS uses the legacy backend). `false` on Android and web. */
+/** `true` on iOS (any version: older iOS uses the legacy backend) and Android. `false` on web. */
 export function isAvailable(): boolean {
   return NativeModule != null;
 }
@@ -32,12 +33,14 @@ export function isAvailable(): boolean {
 /** Which backend `setNowPlaying()` will use (or is using). */
 export function getBackend(): NowPlayingBackend {
   if (!NativeModule) return 'none';
+  if (Platform.OS === 'android') return 'media3';
   return NativeModule.isModernAvailable() ? 'nowPlaying' : 'legacy';
 }
 
 /**
  * Forces the legacy MPNowPlayingInfoCenter backend even on iOS 27, for example while another
  * library in your app still uses the old API. Call before the first `setNowPlaying()`, or after `clear()`.
+ * Android has one backend (Media3), so there it only checks the name.
  * @throws `ERR_BACKEND_IN_USE`, `ERR_INVALID_BACKEND`
  */
 export async function setBackend(backend: 'auto' | 'legacy'): Promise<void> {
@@ -45,7 +48,8 @@ export async function setBackend(backend: 'auto' | 'legacy'): Promise<void> {
 }
 
 /**
- * Shows an item on the lock screen, in Control Center and the Dynamic Island. Call it again when the item changes.
+ * Shows an item on the lock screen, in Control Center and the Dynamic Island (iOS), or in the media notification
+ * and on the lock screen (Android). Call it again when the item changes.
  * @throws `ERR_INVALID_ITEM`, `ERR_INVALID_ARTWORK`, `ERR_SESSION_INVALIDATED`, `ERR_NOW_PLAYING_FAILED`, `ERR_UNAVAILABLE`
  */
 export async function setNowPlaying(item: NowPlayingItem): Promise<void> {
@@ -93,6 +97,7 @@ export function addCommandListener(listener: (event: RemoteCommand) => void): Ev
 /**
  * Asks iOS to make this session the device's active one, shown on the lock screen and in Control Center.
  * Resolves `true` if it is. The module already asks whenever playback starts, so you rarely need this.
+ * Android has no such request (the newest active session wins): resolves `true` while an item is set.
  * The app must be in the foreground.
  * @throws `ERR_SESSION_INVALIDATED`, `ERR_NOW_PLAYING_FAILED` (always in the iOS 27 Simulator), `ERR_UNAVAILABLE`
  */
